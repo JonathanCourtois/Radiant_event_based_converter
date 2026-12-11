@@ -5,16 +5,18 @@
 # Run with:  uv run python -m tests.test_camera_eventbased   (or: uv run pytest tests/)
 # -----------------------------------------------------------------------------
 
+import math
+
 import torch
 
-from src.camera_eventbased import cam_evb
+from src.camera_eventbased import EventCamera, cam_evb, render_spike
 
 
 def make_cam(multi_threshold=False, threshold=0.1, noise_level=None):
-    return cam_evb(threshold=threshold,
-                   input_resolution=(3, 8, 8),
-                   noise_level=noise_level,
-                   multi_threshold=multi_threshold)
+    return EventCamera(threshold=threshold,
+                       input_resolution=(3, 8, 8),
+                       noise_level=noise_level,
+                       multi_threshold=multi_threshold)
 
 
 def test_first_frame_initializes_without_spikes():
@@ -78,6 +80,31 @@ def test_render_grad_without_division_by_zero():
     rgb = cam.convert_event_frame_to_RGB(color="grad")
     assert tuple(rgb.shape) == (8, 8, 3)
     assert not torch.isnan(rgb.float()).any()
+
+
+def test_alias_cam_evb_still_works():
+    assert cam_evb is EventCamera
+
+
+def test_multi_threshold_amplitude_matches_formula():
+    cam = make_cam(multi_threshold=True, threshold=0.5)
+    cam.update(torch.full((3, 8, 8), 100.0))
+    cam.update(torch.full((3, 8, 8), 100.0 * math.exp(1.3)))  # log diff = 1.3
+    expected = 1.3 // 0.5  # 2.0
+    assert torch.allclose(cam.spike[0::2], torch.full((3, 8, 8), expected, dtype=cam.spike.dtype))
+
+
+def test_render_spike_pure_function():
+    spike = torch.zeros(6, 8, 8)
+    spike[0, 2, 3] = 1  # positive event on channel R
+    spike[1, 4, 5] = 1  # negative event on channel R
+    img = render_spike(spike, color="blue")
+    assert tuple(img.shape) == (8, 8, 3) and img.dtype == torch.uint8
+    assert tuple(img[2, 3].tolist()) == (255, 255, 255)
+    assert tuple(img[4, 5].tolist()) == (225, 105, 64)
+    grad = render_spike(spike, color="grad", spike_mat_max=1.0)
+    assert tuple(grad.shape) == (8, 8, 3)
+    assert grad[2, 3, 0] > 128 and grad[4, 5, 0] < 128
 
 
 if __name__ == "__main__":

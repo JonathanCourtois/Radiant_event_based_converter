@@ -6,7 +6,7 @@
 
 """Radiant EVB: event-based camera model and converters for RGB video."""
 
-from .camera_eventbased import cam_evb
+from .camera_eventbased import COLOR_MODES, EventCamera, cam_evb, render_spike
 
-__all__ = ["cam_evb"]
+__all__ = ["EventCamera", "cam_evb", "render_spike", "COLOR_MODES"]
 __version__ = "2.0.0"
