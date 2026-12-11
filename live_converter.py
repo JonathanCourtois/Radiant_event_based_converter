@@ -18,6 +18,23 @@ def clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
+def button_rects(w):
+    """Geometry (x0, y0, x1, y1) of the 4 on-screen buttons (view, prev, rec, next)
+    drawn at the top-right of an image of width `w` (image/window coordinates).
+    Single source of truth shared by the mouse callback and the renderer."""
+    btn_w = 70
+    btn_h = 30
+    spacing = 8
+    x1 = w - 10 - (btn_w * 4 + spacing * 3)
+    y1 = 10
+    return {
+        'view': (x1, y1, x1 + btn_w, y1 + btn_h),
+        'prev': (x1 + (btn_w + spacing), y1, x1 + (btn_w + spacing) + btn_w, y1 + btn_h),
+        'rec':  (x1 + (btn_w + spacing) * 2, y1, x1 + (btn_w + spacing) * 2 + btn_w, y1 + btn_h),
+        'next': (x1 + (btn_w + spacing) * 3, y1, x1 + (btn_w + spacing) * 3 + btn_w, y1 + btn_h),
+    }
+
+
 def run_camera(camera_index: int = 0,
                output_dir: str = "./video_out",
                initial_threshold: float = 0.3,
@@ -94,29 +111,20 @@ def run_camera(camera_index: int = 0,
     def mouse_callback(event, x, y, flags, param):
         if event != cv2.EVENT_LBUTTONUP:
             return
-        w, h = control_state.get('img_size', (cam_width, cam_height))
-        # button geometry (4 buttons: View, Prev, REC, Next)
-        btn_w = 70
-        btn_h = 30
-        spacing = 8
-        x1 = w - 10 - (btn_w * 4 + spacing * 3)
-        y1 = 10
-        view_rect = (x1, y1, x1 + btn_w, y1 + btn_h)
-        prev_rect = (x1 + (btn_w + spacing), y1, x1 + (btn_w + spacing) + btn_w, y1 + btn_h)
-        rec_rect = (x1 + (btn_w + spacing) * 2, y1, x1 + (btn_w + spacing) * 2 + btn_w, y1 + btn_h)
-        next_rect = (x1 + (btn_w + spacing) * 3, y1, x1 + (btn_w + spacing) * 3 + btn_w, y1 + btn_h)
+        w, _ = control_state.get('img_size', (cam_width, cam_height))
+        rects = button_rects(w)
 
         def inside(r, px, py):
             return (px >= r[0] and px <= r[2] and py >= r[1] and py <= r[3])
 
-        if inside(prev_rect, x, y):
+        if inside(rects['prev'], x, y):
             # previous merge
             control_state['merge_idx'] = (control_state['merge_idx'] - 1) % len(merge_methods)
-        elif inside(next_rect, x, y):
+        elif inside(rects['next'], x, y):
             control_state['merge_idx'] = (control_state['merge_idx'] + 1) % len(merge_methods)
-        elif inside(rec_rect, x, y):
+        elif inside(rects['rec'], x, y):
             control_state['recording'] = not control_state['recording']
-        elif inside(view_rect, x, y):
+        elif inside(rects['view'], x, y):
             control_state['view_rgb'] = not control_state['view_rgb']
 
     cv2.setMouseCallback(window_name, mouse_callback)
@@ -200,9 +208,6 @@ def run_camera(camera_index: int = 0,
             merge_idx = control_state['merge_idx']
             recording = control_state['recording']
 
-            # store current image size for mouse callback geometry
-            control_state['img_size'] = (vis_display.shape[1], vis_display.shape[0])
-
             # Prepare RGB display image
             rgb_display = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
@@ -225,16 +230,8 @@ def run_camera(camera_index: int = 0,
             cv2.putText(scaled, status, (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
 
             # draw On-screen buttons (VIEW Prev REC Next) at top-right using scaled image geometry
-            w_vis = scaled.shape[1]
-            btn_w = 70
-            btn_h = 30
-            spacing = 8
-            x1 = w_vis - 10 - (btn_w * 4 + spacing * 3)
-            y1 = 10
-            view_rect = (x1, y1, x1 + btn_w, y1 + btn_h)
-            prev_rect = (x1 + (btn_w + spacing), y1, x1 + (btn_w + spacing) + btn_w, y1 + btn_h)
-            rec_rect = (x1 + (btn_w + spacing) * 2, y1, x1 + (btn_w + spacing) * 2 + btn_w, y1 + btn_h)
-            next_rect = (x1 + (btn_w + spacing) * 3, y1, x1 + (btn_w + spacing) * 3 + btn_w, y1 + btn_h)
+            rects = button_rects(scaled.shape[1])
+            view_rect, prev_rect, rec_rect, next_rect = rects['view'], rects['prev'], rects['rec'], rects['next']
 
             view_color = (120, 120, 255) if control_state.get('view_rgb') else (200, 200, 200)
             cv2.rectangle(scaled, (view_rect[0], view_rect[1]), (view_rect[2], view_rect[3]), view_color, -1)
