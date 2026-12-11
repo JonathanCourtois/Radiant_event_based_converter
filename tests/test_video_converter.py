@@ -11,8 +11,8 @@ import tempfile
 import cv2
 import numpy as np
 
-from live_converter import process_frame
-from video_converter import build_parser, main, resolve_output_path
+from radiant_evb.cli_convert import build_parser, main, resolve_output_path
+from radiant_evb.cli_live import process_frame
 
 
 def test_resolve_output_path_directory():

@@ -1,12 +1,12 @@
 # -----------------------------------------------------------------------------
 # Author:   Jonathan COURTOIS
 # Email:    contact@jonathancourtois.com
-# Description: Radiant EVB - event-based camera converter for RGB video.
+# Description: Backward-compatible shim. The code now lives in the `radiant_evb` package.
 # -----------------------------------------------------------------------------
 
-"""Radiant EVB: event-based camera model and converters for RGB video."""
+"""Backward-compatible `src` package: re-exports the `radiant_evb` public API."""
 
-from .camera_eventbased import COLOR_MODES, EventCamera, cam_evb, render_spike
+from .radiant_evb import COLOR_MODES, EventCamera, cam_evb, render_spike
 
 __all__ = ["EventCamera", "cam_evb", "render_spike", "COLOR_MODES"]
-__version__ = "2.0.0"
+__version__ = "2.1.0"

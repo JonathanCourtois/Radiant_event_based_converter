@@ -9,7 +9,7 @@ import math
 
 import torch
 
-from src.camera_eventbased import EventCamera, cam_evb, render_spike
+from radiant_evb import EventCamera, cam_evb, render_spike
 
 
 def make_cam(multi_threshold=False, threshold=0.1, noise_level=None):
