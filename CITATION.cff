@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software in your research, please cite it as below."
+title: "Radiant EVB Model - event-based camera converter for RGB video"
+authors:
+  - family-names: Courtois
+    given-names: Jonathan
+    email: contact@jonathancourtois.com
+version: 2.1.0
+date-released: "2026-12-11"
+repository-code: "https://github.com/JonathanCourtois/Radiant_event_based_converter"
+license: Apache-2.0
+keywords:
+  - event-based camera
+  - event camera
+  - DVS
+  - neuromorphic vision
+  - RGB to events
+references:
+  - type: article
+    title: "Spiking monocular event based 6D pose estimation for space application"
+    authors:
+      - family-names: Courtois
+        given-names: Jonathan
+      - family-names: Miramond
+        given-names: Benoît
+      - family-names: Pegatoquet
+        given-names: Alain
+    year: 2025
+    identifiers:
+      - type: other
+        value: "arXiv:2501.02916"
+        description: arXiv preprint

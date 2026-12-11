@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2025 Jonathan Courtois
+
 # -----------------------------------------------------------------------------
 # Author:   Jonathan COURTOIS
 # Email:    contact@jonathancourtois.com
@@ -8,9 +11,11 @@
 import argparse
 import os
 import time
+
 import cv2
-import torch
 import numpy as np
+import torch
+
 from .camera import EventCamera
 
 

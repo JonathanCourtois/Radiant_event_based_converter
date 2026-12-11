@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2025 Jonathan Courtois
+
 """Dispatcher for `python -m radiant_evb <convert|live|probe> [options]`."""
 
 import sys

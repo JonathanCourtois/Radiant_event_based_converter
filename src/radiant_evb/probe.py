@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2025 Jonathan Courtois
+
 # -----------------------------------------------------------------------------
 # Author:   Jonathan COURTOIS
 # Email:    contact@jonathancourtois.com
@@ -7,6 +10,7 @@
 import argparse
 
 import cv2
+
 
 def probe_cameras(max_index=10, test_frame=True):
     available = []

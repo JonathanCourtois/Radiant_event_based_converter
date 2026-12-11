@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2025 Jonathan Courtois
+
 # -----------------------------------------------------------------------------
 # Author:   Jonathan COURTOIS
 # Email:    contact@jonathancourtois.com
