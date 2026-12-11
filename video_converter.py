@@ -15,14 +15,13 @@ import argparse
 
 def get_cv2_infos(cap):
     frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    fps         = int(cap.get(cv2.CAP_PROP_FPS))
+    fps         = float(cap.get(cv2.CAP_PROP_FPS)) or 30.0  # keep float (e.g. 29.97), fallback if unknown
     width       = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height      = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     return frame_count, fps, width, height
 
 def merge_channel_to_polarity(spike_video_frames):
         # we can then choose to have a 2*x*y images shape merging pos/neg polarity
-        print(f"{spike_video_frames.shape=}")
         pos_rgb = spike_video_frames[:,[0,2,4],:,:].sum(axis=1)
         neg_rgb = spike_video_frames[:,[1,3,5],:,:].sum(axis=1)
         spike_video_frames_rgb_merged = torch.stack([pos_rgb,neg_rgb],dim=1)
@@ -46,7 +45,11 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None, merge_
     """
 
     # Open the video file
+    if not os.path.exists(path_to_video):
+        raise FileNotFoundError(f"Video not found: {path_to_video}")
     cap = cv2.VideoCapture(path_to_video)
+    if not cap.isOpened():
+        raise RuntimeError(f"Cannot open video: {path_to_video}")
     frame_count, fps, width, height = get_cv2_infos(cap)
     # Print the video information
     print(f"Video informations: {frame_count} frames, {fps} fps, {width}x{height} pixels\nPath: {path_to_video}")
@@ -57,8 +60,6 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None, merge_
 
     ret = True
     i   = 0
-    
-    spike_video_frames  = []
 
     if torch.cuda.is_available():
         device = torch.device("cuda")
@@ -84,25 +85,24 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None, merge_
                         continue
                 if not ret:
                     break
-                
+
                 image = torch.tensor(image.transpose(2,0,1),requires_grad=False).float().to(device)
                 event_camera.update(image)
                 spike_mat = event_camera.spike
-                spike_video_frames.append(spike_mat)
 
                 if merge_method == "first_channel":
                     # using out_rgb tool that use the first color channel only (R) to pos/neg polarity in v1.0
                     rgb_out = event_camera.out_rgb()
                 elif merge_method == "polarity":
                     # display result with channel sumed to polarity "c_to_p"
-                    c_to_p = merge_channel_to_polarity(torch.tensor(spike_mat, requires_grad=False).unsqueeze(0)).squeeze(0)
+                    c_to_p = merge_channel_to_polarity(spike_mat.unsqueeze(0)).squeeze(0)
                     rgb_out = event_camera.convert_event_frame_to_RGB(color="blue", spike_frame=c_to_p)
                 elif merge_method == "channel":
                     # display result with polarity merged to rgb channels "p_to_c"
                     rgb_out = event_camera.convert_event_frame_to_RGB(color="grad", spike_frame=spike_mat)
                 else:
-                    raise ValueError(f"merge_method {merge_method} not supported.") 
-                    
+                    raise ValueError(f"merge_method {merge_method} not supported.")
+
                 # rgb_video_frames.append(rgb_out.cpu().numpy().astype(np.uint8))
                 out.write(rgb_out.cpu().numpy().astype(np.uint8))
                 i += 1
@@ -112,7 +112,7 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None, merge_
             pbar.close()
 
         out.release()
-        
+
         # other features unavailable for now
 
 parser = argparse.ArgumentParser(description='Convert RGB video to Event Based video.')
@@ -128,18 +128,23 @@ args = parser.parse_args()
 
 def main():
     video_path_test = args.video_path
+    if not os.path.exists(video_path_test):
+        raise FileNotFoundError(f"Video not found: {video_path_test}")
 
-    video_name = video_path_test.split("/")[-1].split(".")[0]
+    video_name = os.path.splitext(os.path.basename(video_path_test))[0]
     if not os.path.exists(args.output_path):
         os.makedirs(args.output_path)
 
     cap = cv2.VideoCapture(video_path_test)
+    if not cap.isOpened():
+        raise RuntimeError(f"Cannot open video: {video_path_test}")
     frame_count, fps, width, height = get_cv2_infos(cap)
     video_res = (3, height, width)
     cap.release()
 
     fps = args.fps if args.fps is not None else fps
-    out_path   = os.path.join(args.output_path, f"EVB_{video_name}_{args.merge_method}_{fps}.mp4")
+    fps_label = int(round(fps))
+    out_path   = os.path.join(args.output_path, f"EVB_{video_name}_{args.merge_method}_{fps_label}.mp4")
     event_camera = cam_evb(threshold=args.threshold, input_resolution=video_res, noise_level=args.noise_level, multi_threshold=True)
 
     convert_mp4_video(video_path_test, output_path=out_path, event_camera=event_camera, merge_method=args.merge_method, args=args)
