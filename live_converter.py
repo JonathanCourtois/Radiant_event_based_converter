@@ -11,7 +11,7 @@ import time
 import cv2
 import torch
 import numpy as np
-from src.camera_eventbased import cam_evb
+from src.camera_eventbased import EventCamera
 
 
 def clamp(v, lo, hi):
@@ -33,6 +33,35 @@ def button_rects(w):
         'rec':  (x1 + (btn_w + spacing) * 2, y1, x1 + (btn_w + spacing) * 2 + btn_w, y1 + btn_h),
         'next': (x1 + (btn_w + spacing) * 3, y1, x1 + (btn_w + spacing) * 3 + btn_w, y1 + btn_h),
     }
+
+
+def process_frame(frame_bgr, blur_k: int = 0, lp_alpha: float = 0.0, lp_prev=None):
+    """Preprocess one BGR camera frame: convert to RGB, optional spatial Gaussian blur
+    and temporal EMA low-pass. Pure/testable helper.
+
+    Args:
+        frame_bgr: (H, W, 3) uint8 BGR frame from OpenCV.
+        blur_k: Gaussian kernel size (forced odd); 0 = no blur.
+        lp_alpha: EMA alpha in [0, 1]; 0 = disabled (lp_prev is reset to None).
+        lp_prev: previous EMA state (float array) or None.
+    Returns:
+        (rgb_uint8, new_lp_prev): filtered RGB uint8 frame and the new EMA state.
+    """
+    rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+    if blur_k > 0:
+        if blur_k % 2 == 0:
+            blur_k += 1  # Gaussian kernel must be odd
+        rgb = cv2.GaussianBlur(rgb, (blur_k, blur_k), 0)
+    if lp_alpha > 0.0:
+        if lp_prev is None:
+            lp_prev = rgb.astype(np.float32)
+        else:
+            # EMA: new = alpha*prev + (1-alpha)*current (alpha closer to 1 => more smoothing)
+            lp_prev = lp_alpha * lp_prev.astype(np.float32) + (1.0 - lp_alpha) * rgb.astype(np.float32)
+        rgb = np.clip(lp_prev, 0, 255).astype(np.uint8)
+    else:
+        lp_prev = None  # reset when the low-pass is disabled
+    return rgb, lp_prev
 
 
 def run_camera(camera_index: int = 0,
@@ -70,10 +99,10 @@ def run_camera(camera_index: int = 0,
 
     # Initialize event camera
     input_resolution = (3, cam_height, cam_width)
-    event_camera = cam_evb(threshold=initial_threshold,
-                           input_resolution=input_resolution,
-                           noise_level=initial_noise,
-                           multi_threshold=multi_threshold)
+    event_camera = EventCamera(threshold=initial_threshold,
+                                input_resolution=input_resolution,
+                                noise_level=initial_noise,
+                                multi_threshold=multi_threshold)
 
     merge_idx = 0
     recording = False
@@ -138,36 +167,15 @@ def run_camera(camera_index: int = 0,
                 print("Failed to read frame from camera")
                 break
 
-            # Convert BGR (OpenCV) to RGB
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-
-            # Apply spatial and temporal low-pass filtering based on trackbars
+            # Apply spatial (blur) and temporal (EMA low-pass) filtering based on trackbars
             blur_k = cv2.getTrackbarPos('blur', window_name)
-            # ensure odd kernel size for Gaussian (0 => no blur)
-            if blur_k > 0:
-                if blur_k % 2 == 0:
-                    blur_k += 1
-                rgb = cv2.GaussianBlur(rgb, (blur_k, blur_k), 0)
-
-            lp_alpha_pos = cv2.getTrackbarPos('lp_alpha', window_name)
-            lp_alpha = float(lp_alpha_pos) / 1000.0
-            if lp_alpha > 0.0:
-                prev = control_state.get('lp_prev')
-                if prev is None:
-                    control_state['lp_prev'] = rgb.astype(np.float32)
-                else:
-                    # EMA: new = alpha*prev + (1-alpha)*current  (alpha closer to 1 => more smoothing)
-                    prev = prev.astype(np.float32)
-                    control_state['lp_prev'] = (lp_alpha * prev + (1.0 - lp_alpha) * rgb.astype(np.float32))
-                rgb = np.clip(control_state['lp_prev'], 0, 255).astype(np.uint8)
-            else:
-                # reset previous when lp disabled
-                control_state['lp_prev'] = None
+            lp_alpha = cv2.getTrackbarPos('lp_alpha', window_name) / 1000.0
+            rgb, control_state['lp_prev'] = process_frame(frame, blur_k=blur_k, lp_alpha=lp_alpha,
+                                                          lp_prev=control_state.get('lp_prev'))
 
             # Prepare tensor (C,H,W) float on correct device
             img_t = torch.from_numpy(rgb).permute(2, 0, 1).to(event_camera.device).float()
-            # Avoid zeros for log
-            img_t[img_t <= 0] = 1e-6
+            img_t = img_t.clamp_min(1e-6)  # avoid zeros for log (no in-place mutation)
 
             # Update event camera
             event_camera.update(img_t)
