@@ -16,10 +16,9 @@ from radiant_evb import EventCamera, cam_evb, render_spike
 
 
 def make_cam(multi_threshold=False, threshold=0.1, noise_level=None):
-    return EventCamera(threshold=threshold,
-                       input_resolution=(3, 8, 8),
-                       noise_level=noise_level,
-                       multi_threshold=multi_threshold)
+    return EventCamera(
+        threshold=threshold, input_resolution=(3, 8, 8), noise_level=noise_level, multi_threshold=multi_threshold
+    )
 
 
 def test_first_frame_initializes_without_spikes():
@@ -112,6 +111,7 @@ def test_render_spike_pure_function():
 
 if __name__ == "__main__":
     import traceback
+
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
     for fn in fns:

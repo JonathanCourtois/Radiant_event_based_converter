@@ -66,11 +66,23 @@ def test_convert_end_to_end_with_spike_export():
         w = cv2.VideoWriter(src, cv2.VideoWriter_fourcc(*"mp4v"), 30, (32, 24))
         for i in range(10):
             f = np.full((24, 32, 3), 40, np.uint8)
-            f[:, i:i + 5] = 200  # moving bright square -> events
+            f[:, i : i + 5] = 200  # moving bright square -> events
             w.write(f)
         w.release()
-        main([src, "--output_path", d, "--merge_method", "channel",
-              "--save-spike-mat", "--device", "cpu", "--noise_level", "0"])
+        main(
+            [
+                src,
+                "--output_path",
+                d,
+                "--merge_method",
+                "channel",
+                "--save-spike-mat",
+                "--device",
+                "cpu",
+                "--noise_level",
+                "0",
+            ]
+        )
         mp4s = [f for f in os.listdir(d) if f.startswith("EVB_") and f.endswith(".mp4")]
         npys = [f for f in os.listdir(d) if f.endswith("_spikes.npy")]
         assert len(mp4s) == 1 and len(npys) == 1
@@ -84,6 +96,7 @@ def test_convert_end_to_end_with_spike_export():
 
 if __name__ == "__main__":
     import traceback
+
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
     for fn in fns:

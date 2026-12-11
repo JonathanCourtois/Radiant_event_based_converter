@@ -6,6 +6,7 @@ The video_sources/ folder is git-ignored: only this script is tracked, the gener
 
 Usage:  uv run python examples/make_demo_video.py
 """
+
 import os
 
 import cv2
@@ -23,7 +24,7 @@ def main():
     for i in range(n):
         frame = np.full((h, w, 3), 30, np.uint8)
         x = int((w - 20) * i / max(n - 1, 1))
-        frame[:, x:x + 20] = 220  # moving bright square -> events
+        frame[:, x : x + 20] = 220  # moving bright square -> events
         writer.write(frame)
     writer.release()
     print(f"wrote {os.path.normpath(OUT)} ({n} frames, {w}x{h} @ {fps} fps)")

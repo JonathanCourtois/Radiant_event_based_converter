@@ -79,9 +79,14 @@ class EventCamera:
     channel of the spike tensor (shape 2C x H x W, interleaved pos/neg).
     """
 
-    def __init__(self, threshold: float = 0., input_resolution: tuple = (1, 128, 128),
-                 noise_level: float | None = None, multi_threshold: bool = False,
-                 device: str | None = None) -> None:
+    def __init__(
+        self,
+        threshold: float = 0.0,
+        input_resolution: tuple = (1, 128, 128),
+        noise_level: float | None = None,
+        multi_threshold: bool = False,
+        device: str | None = None,
+    ) -> None:
         """
         Args:
             threshold: minimum log-intensity variation required to trigger a spike.

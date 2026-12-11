@@ -23,9 +23,9 @@ MERGE_METHODS = ("first_channel", "polarity", "channel")
 
 def get_cv2_infos(cap):
     frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    fps         = float(cap.get(cv2.CAP_PROP_FPS)) or 30.0  # keep float (e.g. 29.97), fallback if unknown
-    width       = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height      = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = float(cap.get(cv2.CAP_PROP_FPS)) or 30.0  # keep float (e.g. 29.97), fallback if unknown
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     return frame_count, fps, width, height
 
 
@@ -43,22 +43,25 @@ def resolve_output_path(output_path, video_path, merge_method, fps):
 
 
 def merge_channel_to_polarity(spike_video_frames):
-        # we can then choose to have a 2*x*y images shape merging pos/neg polarity
-        pos_rgb = spike_video_frames[:,[0,2,4],:,:].sum(axis=1)
-        neg_rgb = spike_video_frames[:,[1,3,5],:,:].sum(axis=1)
-        spike_video_frames_rgb_merged = torch.stack([pos_rgb,neg_rgb],dim=1)
-        return spike_video_frames_rgb_merged
+    # we can then choose to have a 2*x*y images shape merging pos/neg polarity
+    pos_rgb = spike_video_frames[:, [0, 2, 4], :, :].sum(axis=1)
+    neg_rgb = spike_video_frames[:, [1, 3, 5], :, :].sum(axis=1)
+    spike_video_frames_rgb_merged = torch.stack([pos_rgb, neg_rgb], dim=1)
+    return spike_video_frames_rgb_merged
+
 
 def merge_polarity_to_rgb(spike_video_frames):
-        # we can then choose to have a 3*x*y images shape with polarity merged in -min and +max
-        red     = spike_video_frames[:,0,:,:]-spike_video_frames[:,1,:,:]
-        green   = spike_video_frames[:,2,:,:]-spike_video_frames[:,3,:,:]
-        blue    = spike_video_frames[:,4,:,:]-spike_video_frames[:,5,:,:]
-        spike_video_frames_rgb_merged = torch.stack([red,green,blue],dim=1)
-        return spike_video_frames_rgb_merged
+    # we can then choose to have a 3*x*y images shape with polarity merged in -min and +max
+    red = spike_video_frames[:, 0, :, :] - spike_video_frames[:, 1, :, :]
+    green = spike_video_frames[:, 2, :, :] - spike_video_frames[:, 3, :, :]
+    blue = spike_video_frames[:, 4, :, :] - spike_video_frames[:, 5, :, :]
+    spike_video_frames_rgb_merged = torch.stack([red, green, blue], dim=1)
+    return spike_video_frames_rgb_merged
 
-def convert_mp4_video(path_to_video, output_path=None, event_camera=None,
-                      merge_method="first_channel", args=None, device=None):
+
+def convert_mp4_video(
+    path_to_video, output_path=None, event_camera=None, merge_method="first_channel", args=None, device=None
+):
     """
     Convert an RGB video file to an event-based-like mp4 video.
 
@@ -88,8 +91,9 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None,
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     if event_camera is None:
-        event_camera = EventCamera(threshold=0.1, input_resolution=(3, height, width),
-                                    noise_level=0.1, device=str(device))
+        event_camera = EventCamera(
+            threshold=0.1, input_resolution=(3, height, width), noise_level=0.1, device=str(device)
+        )
         print("No event camera provided, using default event camera.")
 
     # Check FPS
@@ -102,7 +106,7 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None,
         raise ValueError("input_rate must be greater than 1.")
 
     out_path = resolve_output_path(output_path, path_to_video, merge_method, fps)
-    out = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
+    out = cv2.VideoWriter(out_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
     if not out.isOpened():
         cap.release()
         raise RuntimeError(f"Cannot create output video: {out_path}")
@@ -116,8 +120,9 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None,
         spike_path = os.path.splitext(out_path)[0] + "_spikes.npy"
         n_channels = event_camera.spike.shape[0]
         if frame_count > 0:
-            spike_memmap = np.lib.format.open_memmap(spike_path, mode="w+", dtype=np.float32,
-                                                     shape=(frame_count, n_channels, height, width))
+            spike_memmap = np.lib.format.open_memmap(
+                spike_path, mode="w+", dtype=np.float32, shape=(frame_count, n_channels, height, width)
+            )
         print(f"Spike matrix will be saved to: {spike_path}")
 
     ret = True
@@ -175,23 +180,53 @@ def convert_mp4_video(path_to_video, output_path=None, event_camera=None,
     print(f"Output video written to: {out_path}")
     return out_path
 
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description='Convert an RGB video to an event-based-like video.')
-    parser.add_argument('video_path', type=str, help='Path to the video to convert.')
-    parser.add_argument('--output_path', type=str, default="./video_out/",
-                        help='Output .mp4 file, or a directory where the output file is generated (default: ./video_out/).')
-    parser.add_argument('--threshold', type=float, default=0.3, help='Event camera threshold (log-intensity variation).')
-    parser.add_argument('--noise_level', type=float, default=0.8, help='Std of the additive gaussian noise (0 = no noise).')
-    parser.add_argument('--merge_method', type=str, default="first_channel", choices=MERGE_METHODS,
-                        help='Visualization: "first_channel" (R channel polarity), "polarity" (channels summed to pos/neg), "channel" (polarity merged to RGB, gradient).')
-    parser.add_argument('--fps', type=int, default=None, help='Fps of the output video (default: input video fps).')
-    parser.add_argument('--input_rate', type=int, default=None, help='Convert only every n-th input frame (default: all frames).')
-    parser.add_argument('--save-spike-mat', dest='save_spike_mat', action='store_true',
-                        help='Also save the raw spike matrix to a memory-mapped .npy file next to the output video.')
-    parser.add_argument('--multi-threshold', dest='multi_threshold', action=argparse.BooleanOptionalAction, default=True,
-                        help='Spike amplitude = number of thresholds crossed (default: enabled; use --no-multi-threshold for binary spikes).')
-    parser.add_argument('--device', type=str, default="auto", choices=("auto", "cpu", "cuda"),
-                        help='Torch device for the conversion (default: auto).')
+    parser = argparse.ArgumentParser(description="Convert an RGB video to an event-based-like video.")
+    parser.add_argument("video_path", type=str, help="Path to the video to convert.")
+    parser.add_argument(
+        "--output_path",
+        type=str,
+        default="./video_out/",
+        help="Output .mp4 file, or a directory where the output file is generated (default: ./video_out/).",
+    )
+    parser.add_argument(
+        "--threshold", type=float, default=0.3, help="Event camera threshold (log-intensity variation)."
+    )
+    parser.add_argument(
+        "--noise_level", type=float, default=0.8, help="Std of the additive gaussian noise (0 = no noise)."
+    )
+    parser.add_argument(
+        "--merge_method",
+        type=str,
+        default="first_channel",
+        choices=MERGE_METHODS,
+        help='Visualization: "first_channel" (R channel polarity), "polarity" (channels summed to pos/neg), "channel" (polarity merged to RGB, gradient).',
+    )
+    parser.add_argument("--fps", type=int, default=None, help="Fps of the output video (default: input video fps).")
+    parser.add_argument(
+        "--input_rate", type=int, default=None, help="Convert only every n-th input frame (default: all frames)."
+    )
+    parser.add_argument(
+        "--save-spike-mat",
+        dest="save_spike_mat",
+        action="store_true",
+        help="Also save the raw spike matrix to a memory-mapped .npy file next to the output video.",
+    )
+    parser.add_argument(
+        "--multi-threshold",
+        dest="multi_threshold",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Spike amplitude = number of thresholds crossed (default: enabled; use --no-multi-threshold for binary spikes).",
+    )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default="auto",
+        choices=("auto", "cpu", "cuda"),
+        help="Torch device for the conversion (default: auto).",
+    )
     return parser
 
 
@@ -224,11 +259,22 @@ def main(argv=None):
 
     fps = args.fps if args.fps is not None else fps
     out_path = resolve_output_path(args.output_path, args.video_path, args.merge_method, fps)
-    event_camera = EventCamera(threshold=args.threshold, input_resolution=(3, height, width),
-                               noise_level=args.noise_level, multi_threshold=args.multi_threshold, device=device)
+    event_camera = EventCamera(
+        threshold=args.threshold,
+        input_resolution=(3, height, width),
+        noise_level=args.noise_level,
+        multi_threshold=args.multi_threshold,
+        device=device,
+    )
 
-    convert_mp4_video(args.video_path, output_path=out_path, event_camera=event_camera,
-                      merge_method=args.merge_method, args=args, device=device)
+    convert_mp4_video(
+        args.video_path,
+        output_path=out_path,
+        event_camera=event_camera,
+        merge_method=args.merge_method,
+        args=args,
+        device=device,
+    )
 
 
 if __name__ == "__main__":
