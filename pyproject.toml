@@ -26,6 +26,7 @@ packages = ["src/radiant_evb"]
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "ruff>=0.17.7",
 ]
 
 [tool.ruff]
@@ -33,6 +34,7 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
+ignore = ["E501"]  # long help/status strings; proper formatting handled by `ruff format`
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
