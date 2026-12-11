@@ -1,7 +1,19 @@
 # Python and venv files
 .venv/
-*.lock
 __pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+# NOTE: uv.lock is tracked on purpose for reproducible installs (uv sync --locked)
+# Test / lint caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+# OS artefacts (e.g. "nul" file created by a wrong "2>nul" redirect in git-bash)
+nul
+.DS_Store
+Thumbs.db
 # Data folders
 video_sources/
 video_out/
@@ -18,4 +30,4 @@ video_out/
 *.3gp
 *.3g2
 *.mpg
-*.mpeg  
+*.mpeg

@@ -1,0 +1,12 @@
+# Normalize all text files to LF in the repository and on checkout
+* text=auto eol=lf
+
+# Binary files must never be converted
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mp4 binary
+*.avi binary
+*.mkv binary
