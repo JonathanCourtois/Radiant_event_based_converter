@@ -1,5 +1,6 @@
 # Radiant EVB Model
 
+[![CI](https://github.com/JonathanCourtois/Radiant_event_based_converter/actions/workflows/ci.yml/badge.svg)](https://github.com/JonathanCourtois/Radiant_event_based_converter/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 An **event-based camera converter for RGB video**: it turns a standard RGB video (or a live USB camera stream) into an **event-based representation**, simulating a DVS/DAVIS-like event camera.
@@ -88,6 +89,7 @@ Load the exported spike matrix:
 
 ```python
 import numpy as np
+
 spikes = np.load("video_out/EVB_demo_channel_30_spikes.npy", mmap_mode="r")  # (N, 6, H, W)
 ```
 ## Live USB camera (interactive)
@@ -125,8 +127,9 @@ import cv2
 import torch
 from radiant_evb import EventCamera
 
-cam = EventCamera(threshold=0.3, input_resolution=(3, 480, 640),
-                  noise_level=0.8, multi_threshold=True)  # device: "auto" (cuda if available)
+cam = EventCamera(
+    threshold=0.3, input_resolution=(3, 480, 640), noise_level=0.8, multi_threshold=True
+)  # device: "auto" (cuda if available)
 
 cap = cv2.VideoCapture("video_sources/demo.mp4")
 while True:
@@ -134,10 +137,10 @@ while True:
     if not ret:
         break
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    img = torch.from_numpy(rgb).permute(2, 0, 1).float()   # (C, H, W)
-    cam.update(img)                    # first frame: initializes the reference, no spikes
-    spikes = cam.spike                 # (6, H, W): [R+, R-, G+, G-, B+, B-]
-    vis = cam.out_rgb(color="grad")    # (H, W, 3) visualization
+    img = torch.from_numpy(rgb).permute(2, 0, 1).float()  # (C, H, W)
+    cam.update(img)  # first frame: initializes the reference, no spikes
+    spikes = cam.spike  # (6, H, W): [R+, R-, G+, G-, B+, B-]
+    vis = cam.out_rgb(color="grad")  # (H, W, 3) visualization
 ```
 
 Backward compatibility: `from radiant_evb import cam_evb` (alias of `EventCamera`) still works, and the old root scripts `video_converter.py`, `live_converter.py`, `list_cameras_probe.py` still run (they emit a `DeprecationWarning` and forward to `evb-convert` / `evb-live` / `evb-probe`).
@@ -161,9 +164,13 @@ CITATION.cff            citation metadata (GitHub "Cite this repository" button)
 
 ```bash
 uv sync --locked
-uv run pytest          # unit tests
-uv run ruff check .   # lint
+uv run pre-commit install     # git hooks: ruff check --fix, ruff format, whitespace, large-file guard
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest                  # unit tests
 ```
+
+CI (GitHub Actions) runs `ruff check`, `ruff format --check` and `pytest` on Python 3.12/3.13 × Ubuntu/Windows on every push and pull request — see [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, commit conventions and PR guidelines.
 
 ## Citation
 
@@ -179,6 +186,12 @@ If you use this event-based converter in your work, please cite:
 ```
 
 A `CITATION.cff` file is also provided at the repo root (it powers the GitHub "Cite this repository" button).
+
+## Community
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — dev setup, checks, commit conventions, PR guidelines
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant 2.1
+- [SECURITY.md](SECURITY.md) — how to report a vulnerability privately
 
 ## License
 
